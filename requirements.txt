@@ -1,0 +1,10 @@
+Flask==3.1.0
+APScheduler==3.11.0
+requests==2.32.3
+taxii2-client==2.3.0
+stix2==3.0.1
+pymisp==2.5.1
+python-whois==0.9.4
+geoip2==4.8.1
+python-dotenv==1.1.0
+gunicorn==23.0.0

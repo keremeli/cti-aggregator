@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTI Feed Aggregator — Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3a;
+            --text: #e1e4ed; --muted: #8b8fa3; --accent: #6c7aff;
+            --high: #f44; --medium: #f90; --low: #4a4; --success: #4a4;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: var(--text); padding: 1.5rem; line-height: 1.5;
+        }
+        /* ---- Header / tabs ---- */
+        .header { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .header h1 { font-size: 1.3rem; }
+        .tabs { display: flex; gap: .25rem; }
+        .tab {
+            background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+            border-radius: 6px; padding: .35rem .8rem; cursor: pointer; font-size: .82rem;
+        }
+        .tab.active { color: var(--text); border-color: var(--accent); background: rgba(108,122,255,.1); }
+        .panel { display: none; } .panel.active { display: block; }
+        /* ---- Cards ---- */
+        .stats { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; padding: .75rem 1rem; min-width: 110px; flex: 1;
+        }
+        .stat-card .label { font-size: .7rem; text-transform: uppercase; color: var(--muted); }
+        .stat-card .value { font-size: 1.5rem; font-weight: 700; }
+        .stat-card .value.high { color: var(--high); }
+        .stat-card .value.medium { color: var(--medium); }
+        .stat-card .value.low { color: var(--low); }
+        /* ---- Filters ---- */
+        .filters { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .filters input, .filters select {
+            background: var(--surface); color: var(--text); border: 1px solid var(--border);
+            border-radius: 6px; padding: .4rem .6rem; font-size: .85rem; outline: none;
+        }
+        .filters input:focus, .filters select:focus { border-color: var(--accent); }
+        .filters input { flex: 1; min-width: 180px; }
+        /* ---- Table ---- */
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+        th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; position: sticky; top: 0; background: var(--bg); }
+        tr:hover { background: rgba(108,122,255,.06); }
+        td.val { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* ---- Badges ---- */
+        .badge { display: inline-block; padding: .15rem .45rem; border-radius: 4px; font-size: .72rem; font-weight: 600; text-transform: uppercase; }
+        .badge-high   { background: rgba(255,68,68,.15); color: var(--high); }
+        .badge-medium { background: rgba(255,153,0,.15); color: var(--medium); }
+        .badge-low    { background: rgba(68,170,68,.15); color: var(--low); }
+        .badge-type   { background: rgba(108,122,255,.12); color: var(--accent); }
+        .badge-ok     { background: rgba(68,170,68,.12); color: var(--success); }
+        .badge-err    { background: rgba(255,68,68,.12); color: var(--high); }
+        /* ---- Pagination ---- */
+        .pagination { display: flex; gap: .4rem; align-items: center; justify-content: center; margin-top: 1rem; font-size: .85rem; }
+        .pagination button, .btn {
+            background: var(--surface); color: var(--text); border: 1px solid var(--border);
+            border-radius: 6px; padding: .3rem .7rem; cursor: pointer; font-size: .82rem;
+        }
+        .pagination button:disabled, .btn:disabled { opacity: .4; cursor: default; }
+        .pagination button:hover:not(:disabled), .btn:hover:not(:disabled) { border-color: var(--accent); }
+        .btn-accent { background: rgba(108,122,255,.15); border-color: var(--accent); color: var(--accent); }
+        .pagination .info { color: var(--muted); }
+        /* ---- Modal ---- */
+        .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; align-items: center; justify-content: center; }
+        .modal-bg.open { display: flex; }
+        .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; max-width: 620px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal h2 { font-size: 1rem; margin-bottom: .75rem; }
+        .modal .field { display: grid; grid-template-columns: 120px 1fr; gap: .4rem; margin-bottom: .4rem; align-items: baseline; }
+        .modal .field .lbl { color: var(--muted); font-size: .75rem; text-align: right; }
+        .modal .field .fval { font-size: .82rem; word-break: break-word; }
+        .modal pre { background: var(--bg); padding: .5rem; border-radius: 6px; font-size: .72rem; overflow-x: auto; margin-top: .5rem; max-height: 200px; }
+        .modal .close-btn { float: right; background: none; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+        /* ---- Settings panel ---- */
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+        .setting-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+        .setting-box h3 { font-size: .85rem; margin-bottom: .6rem; }
+        .setting-box label { display: block; font-size: .75rem; color: var(--muted); margin-bottom: .2rem; margin-top: .5rem; }
+        .setting-box input, .setting-box select {
+            width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+            border-radius: 4px; padding: .35rem .5rem; font-size: .82rem; outline: none;
+        }
+        .setting-box input:focus { border-color: var(--accent); }
+        .setting-actions { display: flex; gap: .5rem; margin-top: .8rem; }
+        .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: .6rem 1rem; font-size: .82rem; z-index: 200; display: none; }
+        .toast.show { display: block; }
+        /* ---- Feed status ---- */
+        .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+        .feed-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; }
+        .feed-card .feed-name { font-weight: 600; font-size: .85rem; margin-bottom: .3rem; }
+        .feed-card .feed-meta { font-size: .72rem; color: var(--muted); }
+        .feed-card .feed-actions { margin-top: .5rem; }
+        .loading { text-align: center; padding: 2rem; color: var(--muted); }
+        details summary { cursor: pointer; color: var(--muted); font-size: .75rem; margin-top: .5rem; }
+        .modal h3 { font-size: .85rem; color: var(--accent); margin: .6rem 0 .3rem; }
+        @media (max-width: 700px) { .settings-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>CTI Feed Aggregator</h1>
+        <div class="tabs">
+            <div class="tab active" data-panel="indicators-panel">Indicators</div>
+            <div class="tab" data-panel="feeds-panel">Feed Status</div>
+            <div class="tab" data-panel="settings-panel">Settings</div>
+        </div>
+    </div>
+
+    <!-- ============ INDICATORS PANEL ============ -->
+    <div class="panel active" id="indicators-panel">
+        <div class="stats" id="stats"><div class="loading">Loading stats...</div></div>
+        <div class="charts-row" style="display:grid;grid-template-columns:2fr 1fr;gap:.75rem;margin-bottom:1.25rem">
+            <div class="stat-card" style="padding:.5rem"><canvas id="chart-timeline" height="150"></canvas></div>
+            <div class="stat-card" style="padding:.5rem"><canvas id="chart-severity" height="150"></canvas></div>
+        </div>
+        <div class="charts-row" style="margin-bottom:1.25rem">
+            <div class="stat-card" style="padding:.5rem"><canvas id="chart-malware" height="180"></canvas></div>
+        </div>
+        <div class="filters">
+            <input type="text" id="search" placeholder="Search indicators...">
+            <select id="filter-type"><option value="">All types</option><option value="ip">IP</option><option value="domain">Domain</option><option value="url">URL</option><option value="hash">Hash</option><option value="cve">CVE</option><option value="email">Email</option></select>
+            <select id="filter-severity"><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+            <select id="filter-feed"><option value="">All feeds</option></select>
+        </div>
+        <div class="table-wrap">
+            <table><thead><tr><th>Value</th><th>Type</th><th>Severity</th><th>Feed</th><th>Tags</th><th>Collected</th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="6" class="loading">Loading...</td></tr></tbody></table>
+        </div>
+        <div class="pagination">
+            <button id="btn-prev" disabled>&larr; Prev</button>
+            <span class="info" id="page-info">Page 1</span>
+            <button id="btn-next" disabled>Next &rarr;</button>
+        </div>
+    </div>
+
+    <!-- ============ FEEDS PANEL ============ -->
+    <div class="panel" id="feeds-panel">
+        <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem">
+            <h2 style="font-size:1rem">Feed Status</h2>
+            <button class="btn btn-accent" id="btn-collect-all">Collect All Now</button>
+        </div>
+        <div class="feed-grid" id="feed-grid"><div class="loading">Loading feeds...</div></div>
+        <h2 style="font-size:1rem;margin:1.25rem 0 .75rem">Recent Feed Runs</h2>
+        <div class="table-wrap">
+            <table><thead><tr><th>Feed</th><th>Status</th><th>Indicators</th><th>Started</th><th>Finished</th></tr></thead>
+            <tbody id="runs-tbody"><tr><td colspan="5" class="loading">Loading...</td></tr></tbody></table>
+        </div>
+    </div>
+
+    <!-- ============ SETTINGS PANEL ============ -->
+    <div class="panel" id="settings-panel">
+        <div class="settings-grid">
+            <div class="setting-box">
+                <h3>Collection Schedule</h3>
+                <label for="s-interval">Interval (minutes)</label>
+                <input type="number" id="s-interval" min="1" max="1440" value="60">
+                <div class="setting-actions">
+                    <button class="btn btn-accent" id="btn-save-schedule">Save Schedule</button>
+                </div>
+            </div>
+            <div class="setting-box">
+                <h3>Alert Notifications</h3>
+                <label style="display:flex;align-items:center;gap:.4rem;margin-top:.3rem;font-size:.82rem;color:var(--text);cursor:pointer">
+                    <input type="checkbox" id="s-alerting-on"> Enable alert notifications
+                </label>
+                <label style="margin-top:.5rem">Notify on severity</label>
+                <div style="display:flex;gap:.6rem;margin-top:.2rem;font-size:.82rem">
+                    <label style="display:flex;align-items:center;gap:.25rem;color:var(--text);cursor:pointer"><input type="checkbox" id="sev-high" value="high"> High</label>
+                    <label style="display:flex;align-items:center;gap:.25rem;color:var(--text);cursor:pointer"><input type="checkbox" id="sev-medium" value="medium"> Medium</label>
+                    <label style="display:flex;align-items:center;gap:.25rem;color:var(--text);cursor:pointer"><input type="checkbox" id="sev-low" value="low"> Low</label>
+                </div>
+                <div class="feed-meta" style="margin-top:.5rem">Notifications are batched — one digest per collection cycle, not per indicator.</div>
+                <div class="setting-actions">
+                    <button class="btn btn-accent" id="btn-save-alerting">Save Alert Settings</button>
+                </div>
+            </div>
+            <div class="setting-box">
+                <h3>Email Channel</h3>
+                <label for="s-email">Send digests to</label>
+                <input type="email" id="s-email" placeholder="admin@example.com">
+                <div class="feed-meta" style="margin-top:.4rem" id="smtp-status"></div>
+                <div class="setting-actions">
+                    <button class="btn btn-accent" id="btn-save-email">Save Email</button>
+                </div>
+            </div>
+            <div class="setting-box">
+                <h3>Slack Channel</h3>
+                <label for="s-slack">Webhook URL</label>
+                <input type="url" id="s-slack" placeholder="https://hooks.slack.com/services/...">
+                <div class="setting-actions">
+                    <button class="btn btn-accent" id="btn-save-slack">Save Webhook</button>
+                </div>
+            </div>
+            <div class="setting-box">
+                <h3>Status</h3>
+                <div id="config-status" style="font-size:.82rem"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail modal -->
+    <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="dashboard.js"></script>
+</body>
+</html>
